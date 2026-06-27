@@ -1,0 +1,15 @@
+# ── Tempo OS environment ──
+# Copy this file to ".env" and fill in your key. The .env file is git-ignored
+# and is read only by the server — it is never sent to the browser.
+
+# Required: your Anthropic API key (https://console.anthropic.com/settings/keys)
+ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxxxxxxxxxxxxxxxx
+
+# Optional: which Claude model the coach uses. Change to any model your key can access.
+TEMPO_MODEL=claude-sonnet-4-6
+
+# Optional: server port (default 3000)
+PORT=3000
+
+# Optional: max tokens per coach reply (default 1024)
+TEMPO_MAX_TOKENS=1024
