@@ -183,10 +183,23 @@
     .tab.active { color:var(--green); }
 
     /* ── Train / blocks ── */
-    .plan-block { display:flex; align-items:center; gap:14px; background:var(--charcoal); border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
+    .plan-block { display:flex; align-items:flex-start; gap:14px; background:var(--charcoal); border:1px solid var(--border); border-radius:10px; padding:14px 16px; cursor:pointer; transition:border-color .15s; }
+    .plan-block:hover { border-color:var(--pine); }
+    .plan-block.open { border-color:var(--pine); }
     .pb-n { font-size:18px; font-weight:800; color:var(--green); min-width:42px; }
     .pb-name { font-size:14px; font-weight:600; }
     .pb-detail { font-size:12px; color:var(--text-muted); margin-top:2px; }
+    .pb-more { font-size:10px; color:var(--green); font-weight:700; text-transform:uppercase; letter-spacing:.4px; margin-left:6px; white-space:nowrap; }
+    .plan-block.open .pb-more { display:none; }
+    .pb-chev { margin-left:auto; color:var(--text-muted); transition:transform .2s; font-size:13px; flex-shrink:0; align-self:center; }
+    .plan-block.open .pb-chev { transform:rotate(180deg); }
+    .pb-guide { margin-top:11px; display:none; }
+    .plan-block.open .pb-guide { display:block; }
+    .pb-guide p { font-size:13px; margin:0 0 8px; color:var(--text-dim); line-height:1.55; }
+    .guide-list { margin:0; padding-left:18px; display:flex; flex-direction:column; gap:7px; }
+    .guide-list li { font-size:13px; color:var(--text-dim); line-height:1.5; }
+    .guide-list li b { color:var(--text); font-weight:700; }
+    .guide-list a.drill-link { white-space:nowrap; }
     .check-item { display:flex; align-items:flex-start; gap:13px; background:var(--charcoal); border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
     .check-item .ic { width:20px; height:20px; color:var(--green); margin-top:1px; flex-shrink:0; }
     .ci-name { font-size:14px; font-weight:600; } .ci-detail { font-size:12px; color:var(--text-muted); margin-top:2px; }
@@ -489,7 +502,24 @@
     </div>
     <hr class="divider" />
     <div class="plan-days" id="plan-days"></div>
-    <button class="btn" onclick="buildWeek()">Build my week →</button>
+    <button class="btn" onclick="buildWeek()">Next: choose your focus →</button>
+  </div>
+</div>
+
+<!-- ════════ SCREEN 4b — What to work on this week ════════ -->
+<div class="screen" id="s-weekfocus">
+  <div class="brand">
+    <div class="ring sm"></div><div class="brand-sep"></div>
+    <div><div class="brand-name">Your Focus</div><div class="brand-tag">What to work on this week</div></div>
+  </div>
+  <div class="card" style="display:flex; flex-direction:column; gap:18px;">
+    <div><h2>What do you want to work on?</h2><p class="mt-4" id="wf-sub">Pick the areas you want to sharpen this week. Tempo themes your training and lesson days around them and leads each day's drills with the right work.</p></div>
+    <div class="chips" id="weekfocus-chips"></div>
+    <p class="note-sm">Optional — skip it and Tempo will pick drills from your handicap and goal. You can change this anytime by editing your week.</p>
+    <div class="row">
+      <button class="btn btn-ghost" onclick="openPlanSetup()">← Back</button>
+      <button class="btn" onclick="commitWeek()">Build my week →</button>
+    </div>
   </div>
 </div>
 
@@ -514,7 +544,7 @@
     <h2 style="text-align:center;">One friendly tip</h2>
     <p style="text-align:center; margin-top:10px;">Aiming for about <b style="color:var(--text)">3 days a week</b> — roughly <b style="color:var(--text)">two practice days and one round</b> — keeps your progress steady and quick. Even short sessions count! Want to add a day or two?</p>
     <div class="row" style="margin-top:22px;">
-      <button class="btn btn-ghost" onclick="commitWeek()">Continue anyway</button>
+      <button class="btn btn-ghost" onclick="openWeekFocus()">Continue anyway</button>
       <button class="btn" onclick="hideNudge()">Add more days</button>
     </div>
   </div>
@@ -842,27 +872,64 @@ function togglePlanOpt(btn){
 function buildWeek(){
   const total=state.planPractice.length+state.planRound.length+state.planLesson.length;
   if(total<=2){ showNudge(); return; }                  // gentle suggestion, but they can continue
-  commitWeek();
+  openWeekFocus();
 }
 function showNudge(){ document.getElementById('nudge-modal').classList.add('show'); }
 function hideNudge(){ document.getElementById('nudge-modal').classList.remove('show'); }
+
+/* ════════ Weekly focus — "what to work on this week" ════════ */
+const WEEK_FOCUS_AREAS = {
+  driver:     { label:'Driver',             drills:['align','window','tempo'] },
+  irons:      { label:'Irons',              drills:['divot','teegate','towel'] },
+  approach:   { label:'Approach game',      drills:['divot','ladder','tempo'] },
+  shortgame:  { label:'Short game',         drills:['ladder','puttgate'] },
+  chipping:   { label:'Chipping',           drills:['ladder','towel'] },
+  putting:    { label:'Putting',            drills:['puttgate','pressure'] },
+  coursemgmt: { label:'Course management',  drills:['align','window','tempo'] },
+  recovery:   { label:'Recovery & fitness', drills:[] }
+};
+function openWeekFocus(){
+  hideNudge();
+  const existing=(state.plan && state.plan.weekFocus) || store.get('tempo_weekfocus') || [];
+  const wrap=document.getElementById('weekfocus-chips'); wrap.innerHTML='';
+  Object.keys(WEEK_FOCUS_AREAS).forEach(k=>{
+    const c=document.createElement('div');
+    c.className='chip'+(existing.includes(k)?' active':''); c.dataset.val=k;
+    c.textContent=WEEK_FOCUS_AREAS[k].label;
+    c.addEventListener('click',()=>c.classList.toggle('active'));
+    wrap.appendChild(c);
+  });
+  show('s-weekfocus');
+}
 function commitWeek(){
   hideNudge();
+  const weekFocus=[...document.querySelectorAll('#weekfocus-chips .chip.active')].map(c=>c.dataset.val);
+  store.set('tempo_weekfocus', weekFocus);
   try {
-    const plan=generatePlan(state.planPractice, state.planRound, state.planLesson);
+    const plan=generatePlan(state.planPractice, state.planRound, state.planLesson, weekFocus);
     state.plan=plan; store.set('tempo_plan', plan);
   } catch(e){ console.warn('Tempo: plan generation failed', e); }
   showWeekSummary();                                    // "here's your week" before continuing
 }
-function generatePlan(practiceIdxs, roundIdxs, lessonIdxs){
-  lessonIdxs=lessonIdxs||[];
+function generatePlan(practiceIdxs, roundIdxs, lessonIdxs, weekFocus){
+  lessonIdxs=lessonIdxs||[]; weekFocus=weekFocus||[];
   const days=new Array(7).fill('Recover');
   roundIdxs.forEach(i=>{ days[i]='Perform'; });
   lessonIdxs.forEach(i=>{ if(days[i]!=='Perform') days[i]='Learn'; });
   practiceIdxs.forEach(i=>{ if(days[i]==='Recover') days[i]='Train'; });
   for(let i=0;i<7;i++){ const nxt=(i+1)%7; if(days[i]==='Perform' && days[nxt]==='Recover') days[nxt]='Reflect'; }
-  return { practice:[...practiceIdxs].sort((a,b)=>a-b), round:[...roundIdxs].sort((a,b)=>a-b), lesson:[...lessonIdxs].sort((a,b)=>a-b), days, plannedOn:dateKey(new Date()) };
+  // spread the chosen focus areas across the skill days (Train + Learn), soonest first
+  const dayFocus={}; const themes=weekFocus.filter(a=>WEEK_FOCUS_AREAS[a] && WEEK_FOCUS_AREAS[a].drills.length);
+  if(themes.length){
+    const ti=todayIdx(), skill=[];
+    for(let off=0; off<7; off++){ const idx=(ti+off)%7; if(days[idx]==='Train'||days[idx]==='Learn') skill.push(idx); }
+    skill.forEach((idx,n)=>{ dayFocus[idx]=themes[n%themes.length]; });
+  }
+  return { practice:[...practiceIdxs].sort((a,b)=>a-b), round:[...roundIdxs].sort((a,b)=>a-b), lesson:[...lessonIdxs].sort((a,b)=>a-b), days, weekFocus:[...weekFocus], dayFocus, plannedOn:dateKey(new Date()) };
 }
+function todayFocusKey(){ const p=state.plan; return (p && p.dayFocus && p.dayFocus[todayIdx()]) || null; }
+function todayDrillLabel(){ const fb=getFocus(); if(fb) return fb.label; const a=todayFocusKey(); if(a && WEEK_FOCUS_AREAS[a]) return WEEK_FOCUS_AREAS[a].label; return tierLabel(); }
+function weekFocusLabels(){ const p=state.plan; if(!p||!p.weekFocus) return []; return p.weekFocus.map(k=>WEEK_FOCUS_AREAS[k]&&WEEK_FOCUS_AREAS[k].label).filter(Boolean); }
 /* "This is what your week looks like" summary, shown after Build my week */
 function showWeekSummary(){
   const plan=state.plan; if(!plan){ proceedAfterPlan(); return; }
@@ -882,7 +949,9 @@ function showWeekSummary(){
   if(counts.Learn) parts.push(`${counts.Learn} lesson${counts.Learn>1?'s':''}`);
   if(counts.Reflect) parts.push(`${counts.Reflect} reflect`);
   if(counts.Recover) parts.push(`${counts.Recover} recovery`);
-  const summary=`${state.name||'You'}, here's your week: ${parts.join(' · ')} — built around your ${state.goal||'goal'}. Each day still adapts to how you feel when you check in.`;
+  const labels=weekFocusLabels();
+  const focusLine=labels.length?` This week you're focusing on ${labels.join(', ')} — your training days are themed around it.`:'';
+  const summary=`${state.name||'You'}, here's your week: ${parts.join(' · ')} — built around your ${state.goal||'goal'}.${focusLine} Each day still adapts to how you feel when you check in.`;
   document.getElementById('weeksum-summary').textContent=summary;
   document.getElementById('weeksum-rows').innerHTML=rows;
   document.getElementById('weeksum-modal').classList.add('show');
@@ -1107,39 +1176,79 @@ function renderWeek(){
 function practiceBlocks(planMode, swings){
   if(swings<=0) return null;
   if(planMode==='Perform') return [
-    {name:'Warm-up', detail:'Loosen up, lock in tempo', n:Math.round(swings*0.20)},
-    {name:'Play / simulate', detail:'Round or sim — and score it', n:Math.round(swings*0.60)},
-    {name:'Short game', detail:'Up-and-down challenges', n:Math.round(swings*0.20)}
+    {id:'warmup', name:'Warm-up', detail:'Loosen up, lock in tempo', n:Math.round(swings*0.20)},
+    {id:'play', name:'Play / simulate', detail:'Round or sim — and score it', n:Math.round(swings*0.60)},
+    {id:'shortgame', name:'Short game', detail:'Up-and-down challenges', n:Math.round(swings*0.20)}
   ];
   if(planMode==='Learn') return [
-    {name:'Warm-up', detail:'Easy reps to feel centered', n:Math.round(swings*0.20)},
-    {name:'New feel from coach', detail:'One change, slow and deliberate', n:Math.round(swings*0.55)},
-    {name:'Transfer', detail:'Test it at full speed to targets', n:Math.round(swings*0.25)}
+    {id:'warmup', name:'Warm-up', detail:'Easy reps to feel centered', n:Math.round(swings*0.20)},
+    {id:'newfeel', name:'New feel from coach', detail:'One change, slow and deliberate', n:Math.round(swings*0.55)},
+    {id:'transfer', name:'Transfer', detail:'Test it at full speed to targets', n:Math.round(swings*0.25)}
   ];
   if(planMode==='Reflect') return [
-    {name:'Light wedges', detail:'Smooth rhythm, no count', n:swings}
+    {id:'lightwedges', name:'Light wedges', detail:'Smooth rhythm, no count', n:swings}
   ];
   // Train (full)
   return [
-    {name:'Dynamic warm-up', detail:'Mobility + easy wedges to find tempo', n:Math.round(swings*0.15)},
-    {name:'Technical block', detail:'Your focus priority — slow & deliberate', n:Math.round(swings*0.40)},
-    {name:'Short game', detail:'Wedges, chipping, bunker', n:Math.round(swings*0.30)},
-    {name:'Transfer work', detail:'Random targets, full pre-shot routine', n:Math.round(swings*0.15)}
+    {id:'warmup', name:'Dynamic warm-up', detail:'Mobility + easy wedges to find tempo', n:Math.round(swings*0.15)},
+    {id:'technical', name:'Technical block', detail:'Your focus priority — slow & deliberate', n:Math.round(swings*0.40)},
+    {id:'shortgame', name:'Short game', detail:'Wedges, chipping, bunker', n:Math.round(swings*0.30)},
+    {id:'transfer', name:'Transfer work', detail:'Random targets, full pre-shot routine', n:Math.round(swings*0.15)}
   ];
+}
+/* expandable "how-to" content for each session block — written for beginners */
+function miniDrill(id){
+  const d=drillById(id); const vid=DRILL_VIDEOS[d.svg]||DRILL_VIDEOS[d.id];
+  const watch = vid ? `https://www.youtube.com/watch?v=${vid}` : `https://www.youtube.com/results?search_query=${encodeURIComponent(d.name+' golf drill')}`;
+  return `<li><b>${d.name}:</b> ${d.detail} <a class="drill-link" href="${watch}" target="_blank" rel="noopener">▶ watch ↗</a></li>`;
+}
+function blockGuide(id){
+  const tl=todayDrillLabel();
+  if(id==='warmup') return `<div class="pb-guide"><p>Prime your body and find your rhythm <b>before</b> you work on anything — never start with full swings cold.</p><ul class="guide-list">
+    <li><b>Mobility (2–3 min):</b> arm circles, trunk rotations, a hip-flexor lunge each side, a couple of overhead side bends — loosen shoulders, mid-back and hips.</li>
+    <li><b>Easy wedges:</b> 8–10 half-swings at 50–60% effort. Just feel the clubhead brush the grass — don't chase distance.</li>
+    <li><b>Build up:</b> a few 7-irons, then a couple of drivers at smooth tempo (count "1-2" going back, "3" coming down). No swing fixes here — this is feel, not work.</li></ul></div>`;
+  if(id==='technical') return `<div class="pb-guide"><p>Your main skill work — slow, deliberate reps on one thing. Today that's <b>${tl.toLowerCase()}</b>. Do these drills one at a time, about <b>5–8 balls each</b>, resetting between reps. Stop a drill the moment your contact or focus slips:</p><ul class="guide-list">${drillsForToday().map(d=>miniDrill(d.id)).join('')}</ul></div>`;
+  if(id==='shortgame') return `<div class="pb-guide"><p>This is where you save the most strokes. Split your short-game time three ways:</p><ul class="guide-list">
+    <li><b>Chipping:</b> pick a landing spot a yard onto the green and try to land 5 balls on it — first with a wedge, then a 7-iron. Ball back in your stance, weight leaning forward, let it run to the hole.</li>
+    ${miniDrill('ladder')}
+    ${miniDrill('puttgate')}
+    ${miniDrill('pressure')}</ul></div>`;
+  if(id==='transfer') return `<div class="pb-guide"><p>Now take what you drilled to the course with "random practice" — this is what actually carries over to real golf:</p><ul class="guide-list">
+    <li><b>Switch every ball:</b> never hit the same shot twice in a row — change club and target each time.</li>
+    <li><b>Full routine:</b> pick a small target, take one practice look, then commit — exactly like you would on the course.</li>
+    <li><b>Par-18 game:</b> play 9 imaginary up-and-downs around the green and score yourself. It bridges the range and the course.</li></ul></div>`;
+  if(id==='play') return `<div class="pb-guide"><p>It's a round day — the goal is to <b>score</b>, not tinker with your swing:</p><ul class="guide-list">
+    <li><b>Warm up, don't practice:</b> a few easy swings and a handful of putts to find tempo — no swing changes on the range.</li>
+    <li><b>One target, one routine:</b> commit to a small target and the same pre-shot routine on every shot.</li>
+    <li><b>Track it:</b> jot down fairways, greens and putts so you can log the round after — Tempo turns those numbers into your next focus.</li></ul></div>`;
+  if(id==='newfeel') return `<div class="pb-guide"><p>Lesson-day work — <b>one change only</b>. Trying to fix three things at once is how good lessons get wasted:</p><ul class="guide-list">
+    <li>Rehearse the single feel or drill your coach gave you, slowly. Use a mirror or an alignment stick to check you're actually doing it.</li>
+    <li>Make a slow rehearsal swing between every ball — grooving the new pattern matters more than where the ball goes.</li>
+    <li>Don't chase ball flight yet. Trust the feel; the results follow once it becomes automatic.</li></ul></div>`;
+  if(id==='lightwedges') return `<div class="pb-guide"><p>A reset day — keep it light and easy. The point is feel and confidence, not fatigue:</p><ul class="guide-list">
+    <li>Smooth wedge swings at 50–60%, no targets and no counting.</li>
+    <li>Focus on balance and tempo (3 back, 1 down); hold your finish for two seconds on each.</li>
+    <li>Stop while it still feels good — leave the range wanting more.</li></ul></div>`;
+  return '';
+}
+function toggleBlock(el, ev){
+  if(ev && ev.target && ev.target.closest && ev.target.closest('a')) return;   // let watch-links open without collapsing
+  el.classList.toggle('open');
 }
 function renderTrain(){
   const b=state.brief; if(!b){ document.getElementById('tab-train').innerHTML='<h2>Training</h2><div class="card"><p>Complete today\'s check-in first.</p></div>'; return; }
   const label=b.planMode==='Perform'?'Round':b.planMode;
   const blocks=practiceBlocks(b.planMode, b.swings>0?b.swings:(b.noLimit?60:0));
   let blocksHtml = blocks
-    ? `<div class="card" style="display:flex; flex-direction:column; gap:10px;"><h3>Session Breakdown${b.noLimit?'':' · '+b.swings+' swings'}</h3>${blocks.map(bl=>`<div class="plan-block"><div class="pb-n">${b.noLimit?'•':bl.n}</div><div><div class="pb-name">${bl.name}</div><div class="pb-detail">${bl.detail}</div></div></div>`).join('')}</div>`
+    ? `<div class="card" style="display:flex; flex-direction:column; gap:10px;"><h3>Session Breakdown${b.noLimit?'':' · '+b.swings+' swings'}</h3><p class="note-sm" style="margin:-2px 0 2px;">Tap any block for exactly what to do and which drills to use.</p>${blocks.map(bl=>`<div class="plan-block" onclick="toggleBlock(this,event)"><div class="pb-n">${b.noLimit?'•':bl.n}</div><div style="flex:1;"><div class="pb-name">${bl.name}<span class="pb-more">tap for how-to</span></div><div class="pb-detail">${bl.detail}</div>${blockGuide(bl.id)}</div><span class="pb-chev">⌄</span></div>`).join('')}</div>`
     : `<div class="card" style="text-align:center;"><p>No swings on the plan today — it's a recovery day. Rest is the work. Ask the <b class="text-green">AI Coach</b> if you're itching to do something useful.</p></div>`;
 
   // today's recommended drills (practice days only)
   let todayDrills='';
   if(b.category==='practice'){
     todayDrills=`<div class="card" style="display:flex; flex-direction:column; gap:12px;">
-      <h3>Today's Drills <span class="tier-pill">${tierLabel()}</span></h3>
+      <h3>Today's Drills <span class="tier-pill">${todayDrillLabel()}</span></h3>
       <div class="drill-list">${drillsForToday().map(drillCard).join('')}</div></div>`;
   }
   // the full drill library for the player's level (always available)
@@ -1166,7 +1275,11 @@ function renderTrain(){
     ${blocksHtml}
     ${todayDrills}
     ${libHtml}
-    <div class="card" style="display:flex; flex-direction:column; gap:12px;"><h3>This Week's Shape</h3><div class="legend" style="gap:10px 16px;">${shape}</div><p class="note-sm">Edit your week anytime from the Today tab.</p></div>`;
+    <div class="card" style="display:flex; flex-direction:column; gap:12px;"><h3>This Week's Shape</h3><div class="legend" style="gap:10px 16px;">${shape}</div>${weekFocusCard()}<p class="note-sm">Edit your week — including what you're working on — anytime from the Today tab.</p></div>`;
+}
+function weekFocusCard(){
+  const labels=weekFocusLabels(); if(!labels.length) return '';
+  return `<div><div class="rd-flabel" style="margin-bottom:8px;">This week's focus</div><div class="weak-pick">${labels.map(l=>`<span class="weak-chip on">${l}</span>`).join('')}</div></div>`;
 }
 
 /* ════════ Recovery items (folded into Today) ════════ */
@@ -1320,7 +1433,7 @@ function renderGoals(){
 function resetAllData(){
   if(!confirm('This clears your profile, plans, and all check-ins on this device. Continue?')) return;
   Object.keys(state).forEach(k=>{}); // keep refs
-  store.del('tempo_profile'); store.del('tempo_weeklog'); store.del('tempo_plan'); store.del('tempo_rounds'); store.del('tempo_focus');
+  store.del('tempo_profile'); store.del('tempo_weeklog'); store.del('tempo_plan'); store.del('tempo_rounds'); store.del('tempo_focus'); store.del('tempo_weekfocus');
   // delete any legacy per-week plan keys
   try { Object.keys(localStorage).filter(k=>k.startsWith('tempo_plan_')).forEach(k=>store.del(k)); } catch(e){}
   location.reload();
@@ -1338,6 +1451,8 @@ The golfer:
 - Can golf ${freqNum(state.frequency)}×/week. Coaching cadence: ${state.coaching||'—'}.
 - Equipment: ${(state.equipment||[]).join(', ')||'—'}
 - This week's plan (Mon–Sun): ${week}
+${(()=>{const l=weekFocusLabels();return l.length?`- This week the golfer wants to work on: ${l.join(', ')}. Tie your advice and drills to these.`:'';})()}
+${(()=>{const a=todayFocusKey();return a&&WEEK_FOCUS_AREAS[a]?`- Today's training theme: ${WEEK_FOCUS_AREAS[a].label}.`:'';})()}
 ${b?`- Today is a planned ${b.planMode} day. Golf Battery: ${b.pct}% (${b.status.label}). Today's focus: ${b.focus}`:''}
 ${coachRoundsCtx()}
 
@@ -1452,10 +1567,20 @@ const DRILLS = [
 ];
 function drillsForToday(){
   const tier=hcpTier(), goal=state.goal;
-  // If a post-round focus is active, lead with its drills, then fill from the tier pool.
+  // Drill priority: post-round focus → today's planned theme → this week's focus pool → tier/goal.
   const focus=getFocus();
   let lead=[];
   if(focus){ lead=focus.drills.map(drillById); }
+  else {
+    const area=todayFocusKey();
+    if(area && WEEK_FOCUS_AREAS[area] && WEEK_FOCUS_AREAS[area].drills.length){
+      lead=WEEK_FOCUS_AREAS[area].drills.map(drillById);
+    } else {
+      const wf=(state.plan && state.plan.weekFocus)||[]; const ids=[];
+      wf.forEach(a=>{ if(WEEK_FOCUS_AREAS[a]) WEEK_FOCUS_AREAS[a].drills.forEach(id=>ids.push(id)); });
+      lead=[...new Set(ids)].map(drillById);
+    }
+  }
   let pool=DRILLS.filter(d=>d.tiers.includes(tier));
   let base;
   if(tier==='beginner'){
@@ -1728,11 +1853,18 @@ function renderBriefExtras(brief){
   if(cat==='practice'){
     st.innerHTML=`<div class="swing-thought"><div class="label">${ic(ICONS.target)} Swing Thought <span class="tier-pill">${tierLabel()}</span></div><div class="value">${swingThought()}</div></div>`;
     const fb=getFocus();
+    const dayArea=todayFocusKey();
+    const pill = fb ? fb.label : (dayArea && WEEK_FOCUS_AREAS[dayArea] ? WEEK_FOCUS_AREAS[dayArea].label : tierLabel());
+    const note = fb
+      ? `Leading with your <b>${fb.label.toLowerCase()}</b> focus from your last round. <span class="link" onclick="clearFocus(); rerenderCurrent();">Clear focus</span>`
+      : (dayArea && WEEK_FOCUS_AREAS[dayArea]
+          ? `Today's theme is <b>${WEEK_FOCUS_AREAS[dayArea].label.toLowerCase()}</b> — from the focus you set for this week.`
+          : `Tuned to your ${hcpNum()} handicap. As it drops, Tempo shifts these toward scoring and shot-making.`);
     ex.innerHTML=`${focusBanner()}
       <div class="card" style="display:flex; flex-direction:column; gap:12px;">
-      <h3>Today's Drills <span class="tier-pill">${fb?fb.label:tierLabel()}</span></h3>
+      <h3>Today's Drills <span class="tier-pill">${pill}</span></h3>
       <div class="drill-list">${drillsForToday().map(drillCard).join('')}</div>
-      <p class="note-sm">${fb?`Leading with your <b>${fb.label.toLowerCase()}</b> focus from your last round. <span class="link" onclick="clearFocus(); rerenderCurrent();">Clear focus</span>`:`Tuned to your ${hcpNum()} handicap. As it drops, Tempo shifts these toward scoring and shot-making.`}</p>
+      <p class="note-sm">${note}</p>
     </div>`;
   } else if(cat==='round'){
     st.innerHTML=`<div class="swing-thought"><div class="label">${ic(ICONS.target)} One Feel for the Round</div><div class="value">${swingThought()}</div></div>`;
